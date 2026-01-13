@@ -15,14 +15,14 @@ spec:
     spec:
       containers:
       - name: frontend
-        image: iemafzal/frontend:v1
+        image: iemafzal/frontend:v2
         imagePullPolicy: IfNotPresent
         ports:
         - containerPort: 80
         env:
         - name: NODE_ENV
           value: "production"
-        - name: BACKEND_URL
+        - name: VITE_BACKEND_URL
           value: "http://backend:5001"
         readinessProbe:
           httpGet:

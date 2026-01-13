@@ -20,12 +20,15 @@ export const useChatStore = create((set, get) => ({
       set({ users: cachedUsers });
       return;
     }
-    
+
     set({ isUsersLoading: true });
     try {
       const res = await axiosInstance.get("/messages/users");
-      set({ users: res.data });
-      cacheUsers(res.data); // Cache the result
+      const { authUser } = useAuthStore.getState();
+      // Filter out the current user to prevent showing self in contacts
+      const filteredUsers = res.data.filter(user => user._id !== authUser._id);
+      set({ users: filteredUsers });
+      cacheUsers(filteredUsers); // Cache the result
     } catch (error) {
       handleApiError(error, "Failed to fetch users");
     } finally {

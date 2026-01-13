@@ -1,41 +1,20 @@
-# Stage 1: Build
-FROM node:18-alpine AS builder
-
-# Set working directory
-WORKDIR /app
-
-# Install dependencies
-COPY package.json package-lock.json ./
-RUN npm ci --only=production
-
-# Copy source code
-COPY . .
-
-# Stage 2: Production
-FROM node:18-alpine
-
-# Set working directory
-WORKDIR /app
-
-# Create a non-root user
-RUN addgroup -S appgroup && adduser -S appuser -G appgroup
-
-# Copy dependencies from builder
-COPY --from=builder /app/node_modules ./node_modules
-COPY --from=builder /app ./
-
-# Set environment variables
+# backend/Dockerfile
+FROM node:18-slim AS base
+WORKDIR /usr/src/app
 ENV NODE_ENV=production
 
-# Expose port
-EXPOSE 5001
+# Install dependencies
+FROM base AS deps
+COPY package.json package-lock.json ./
+RUN npm ci --production
 
-# Switch to non-root user
-USER appuser
+# Copy app source
+FROM base AS runner
+COPY --from=deps /usr/src/app/node_modules ./node_modules
+COPY . .
 
-# Start the server
-CMD ["npm", "start"]
+# Expose backend port
+EXPOSE 5002
 
-# Health check
-HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
-  CMD curl -f http://localhost:5001/health || exit 1
+# Start backend
+CMD ["node", "src/index.js"]

@@ -1,44 +1,71 @@
+version: "3.9"
+
 services:
-  frontend:
-    build:
-      context: ./frontend
-      dockerfile: Dockerfile
+  mongo:
+    image: mongo:6
+    container_name: swiftchat-mongo
     ports:
-      - "8080:80"
-    depends_on:
-      - backend
+      - "27017:27017"
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: root
+      MONGO_INITDB_ROOT_PASSWORD: admin
+    volumes:
+      - mongodb_data:/data/db
     networks:
       - chat-network
-    environment:
-      - BACKEND_URL=http://backend:5001
     restart: unless-stopped
 
   backend:
     build:
       context: ./backend
       dockerfile: Dockerfile
-    ports:
-      - "5001:5001"
+    container_name: swiftchat-backend
+    env_file:
+      - ./backend/.env
     depends_on:
       - mongo
-    env_file:
-      - .env
+    ports:
+      - "5002:5002"
     networks:
       - chat-network
     restart: unless-stopped
 
-  mongo:
-    image: mongo:latest
-    ports:
-      - "27017:27017"
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: swiftchat-frontend
     environment:
-      - MONGO_INITDB_ROOT_USERNAME=root
-      - MONGO_INITDB_ROOT_PASSWORD=admin
-    volumes:
-      - mongodb_data:/data/db
+      - BACKEND_URL=http://backend:5002
+    depends_on:
+      - backend
+    ports:
+      - "8080:80"
     networks:
       - chat-network
     restart: unless-stopped
+
+  prometheus:
+    image: prom/prometheus
+    container_name: prometheus
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml
+    ports:
+      - "9090:9090"
+    depends_on:
+      - backend
+    networks:
+      - chat-network
+
+  grafana:
+    image: grafana/grafana
+    container_name: grafana
+    ports:
+      - "3000:3000"
+    depends_on:
+      - prometheus
+    networks:
+      - chat-network
 
 networks:
   chat-network:
@@ -46,13 +73,3 @@ networks:
 
 volumes:
   mongodb_data:
-
-
-
-
-
-
-
-
-
-

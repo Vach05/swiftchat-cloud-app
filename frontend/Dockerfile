@@ -1,24 +1,32 @@
-# Build stage
-FROM node:18-alpine as build
+# frontend/Dockerfile
+# Stage 1 — build with Node
+FROM node:18-slim AS build
 WORKDIR /app
-COPY package*.json ./
-RUN npm install
+
+# Accept build-time argument for Vite env (will be baked into the static build)
+ARG VITE_API_BASE
+ENV VITE_API_BASE=${VITE_API_BASE}
+
+# Copy package files and install dependencies
+COPY package.json package-lock.json ./
+RUN npm ci
+
+# Copy source
 COPY . .
+
+# Build the app (Vite reads VITE_* envs at build time)
 RUN npm run build
 
-# Production stage
-FROM nginx:alpine
+# Stage 2 — serve with nginx
+FROM nginx:stable-alpine AS prod
+# Remove default nginx static files
+RUN rm -rf /usr/share/nginx/html/*
 
-# Create necessary directories and set permissions
-RUN mkdir -p /var/cache/nginx /var/run /var/log/nginx && \
-    chown -R nginx:nginx /var/cache/nginx /var/run /var/log/nginx
-
-# Copy built files and configuration
+# Copy built files from previous stage
 COPY --from=build /app/dist /usr/share/nginx/html
-COPY nginx.conf /etc/nginx/conf.d/default.conf
 
-# Set proper ownership for web files
-RUN chown -R nginx:nginx /usr/share/nginx/html
+# Copy custom nginx config (optional but recommended for SPA routing)
+COPY nginx.conf /etc/nginx/conf.d/default.conf
 
 EXPOSE 80
 CMD ["nginx", "-g", "daemon off;"]

@@ -13,6 +13,8 @@ const MessageInput = ({ replyingTo, onCancelReply }) => {
   const [imagePreview, setImagePreview] = useState(null);
   const fileInputRef = useRef(null);
   const typingTimeoutRef = useRef(null);
+  const [messageHistory, setMessageHistory] = useState([]);
+  const [historyIndex, setHistoryIndex] = useState(-1);
   const { sendMessage, selectedUser, startTyping, stopTyping } = useChatStore();
 
   const handleImageChange = useCallback(async (e) => {
@@ -56,22 +58,28 @@ const MessageInput = ({ replyingTo, onCancelReply }) => {
     try {
       // Sanitize text input
       const sanitizedText = sanitizeInput(text.trim()).substring(0, VALIDATION_RULES.MESSAGE.TEXT.MAX_LENGTH); // Limit message length and sanitize
-      
+
       await sendMessage({
         text: sanitizedText,
         image: imagePreview,
         replyTo: replyingTo?._id,
       });
 
+      // Add to history if text message and not duplicate
+      if (sanitizedText && !messageHistory.includes(sanitizedText)) {
+        setMessageHistory(prev => [sanitizedText, ...prev].slice(0, 50)); // Keep last 50
+      }
+
       // Clear form
       setText("");
       setImagePreview(null);
+      setHistoryIndex(-1);
       if (fileInputRef.current) fileInputRef.current.value = "";
     } catch (error) {
       console.error("Failed to send message:", error);
       toast.error("Failed to send message. Please try again.");
     }
-  }, [text, imagePreview, sendMessage]);
+  }, [text, imagePreview, sendMessage, messageHistory]);
 
   return (
     <div className="p-6 w-full bg-gradient-to-t from-surface-800/50 to-transparent">
@@ -129,14 +137,15 @@ const MessageInput = ({ replyingTo, onCancelReply }) => {
               value={text}
               onChange={(e) => {
                 setText(e.target.value);
-  
+                setHistoryIndex(-1); // Reset history navigation when typing
+
                 // Handle typing indicators
                 if (selectedUser) {
                   if (typingTimeoutRef.current) {
                     clearTimeout(typingTimeoutRef.current);
                   }
                   startTyping(selectedUser._id);
-  
+
                   typingTimeoutRef.current = setTimeout(() => {
                     stopTyping(selectedUser._id);
                   }, 1000);
@@ -148,6 +157,26 @@ const MessageInput = ({ replyingTo, onCancelReply }) => {
                   handleSendMessage(e);
                 } else if (isCancelKey(e)) {
                   setText("");
+                  setHistoryIndex(-1);
+                } else if (e.key === 'ArrowUp') {
+                  e.preventDefault();
+                  if (messageHistory.length > 0) {
+                    const newIndex = historyIndex + 1;
+                    if (newIndex < messageHistory.length) {
+                      setHistoryIndex(newIndex);
+                      setText(messageHistory[newIndex]);
+                    }
+                  }
+                } else if (e.key === 'ArrowDown') {
+                  e.preventDefault();
+                  if (historyIndex > 0) {
+                    const newIndex = historyIndex - 1;
+                    setHistoryIndex(newIndex);
+                    setText(messageHistory[newIndex]);
+                  } else if (historyIndex === 0) {
+                    setHistoryIndex(-1);
+                    setText("");
+                  }
                 }
               }}
               onBlur={() => {
